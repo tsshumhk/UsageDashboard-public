@@ -1,0 +1,28 @@
+# UsageDashboard
+
+A native macOS menu-bar dashboard for viewing recent AI usage and estimated quotas from Antigravity, Codex, and Gemini CLI. It includes a two-row menu-bar meter, a floating widget, and a detailed usage window. Quota and cost figures are estimates, not provider billing records.
+
+## Build and run
+
+Requires macOS 14 or later and the Swift 6 toolchain (Xcode or Command Line Tools).
+
+```sh
+swift build -c release
+./Scripts/build_app.sh
+```
+
+The packaging script creates `build/UsageDashboard.app` and `build/UsageDashboard.app.zip` locally. Open the app to see the menu-bar item. The upper meter shows the five-hour window and the lower meter shows the seven-day window. Use **DIAG** to pick an alternate log folder or turn on sample preview.
+
+## Privacy
+
+The app reads local tool logs and can derive usage figures and session titles from them. This source distribution contains no real transcripts, API keys, settings, or user data. The parser check uses synthetic fixtures in temporary directories. Do not commit or share your own logs or diagnostics output.
+
+## Verify the parsers
+
+```sh
+swiftc -swift-version 6 -parse-as-library \
+  Sources/UsageDashboard/Models/TelemetryModels.swift \
+  Sources/UsageDashboard/Services/LogParsers.swift \
+  Scripts/verify_parsers.swift -o /tmp/verify-usage-dashboard
+/tmp/verify-usage-dashboard
+```
