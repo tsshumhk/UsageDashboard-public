@@ -2,6 +2,19 @@
 
 A native macOS menu-bar dashboard for viewing recent AI usage and estimated quotas from Antigravity, Codex, and Gemini CLI. It includes a two-row menu-bar meter, a floating widget, and a detailed usage window. Quota and cost figures are estimates, not provider billing records.
 
+## Screenshots
+
+![UsageDashboard overview with four provider cards, quota windows, and usage totals](docs/screenshots/dashboard.png)
+
+<details>
+<summary>See the menu-bar popover</summary>
+
+<img src="docs/screenshots/menu-bar.png" alt="Menu-bar popover with five-hour and seven-day quotas for each provider" width="400">
+
+</details>
+
+Both previews use built-in demo data, not real account activity.
+
 ## Build and run
 
 Requires macOS 14 or later and the Swift 6 toolchain (Xcode or Command Line Tools).
