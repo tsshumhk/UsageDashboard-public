@@ -9,17 +9,17 @@ struct CalibrationSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("CALIBRATE // 額度與滾動視窗上限設定")
+                Text("CALIBRATE // ROLLING USAGE LIMITS")
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textPrimary)
                 Spacer()
-                Button("完成") { dismiss() }
+                Button("Done") { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .tint(TelemetryTheme.neonEmerald)
             }
 
-            Toggle("啟用自動刷新 (每 15 秒)", isOn: $store.autoRefreshEnabled)
-            Toggle("顯示桌面懸浮膠囊 (Floating HUD)", isOn: $store.isFloatingPillVisible)
+            Toggle("Auto-refresh every 15 seconds", isOn: $store.autoRefreshEnabled)
+            Toggle("Show floating desktop meter", isOn: $store.isFloatingPillVisible)
 
             Divider().overlay(TelemetryTheme.borderSubtle)
 
@@ -33,7 +33,7 @@ struct CalibrationSheet: View {
             .frame(maxHeight: 340)
 
             HStack {
-                Button("恢復預設上限") {
+                Button("Reset limits to defaults") {
                     var defaults: [AgentProvider: AgentQuotaConfig] = [:]
                     for p in AgentProvider.allCases {
                         defaults[p] = AgentQuotaConfig.defaultConfig(for: p)
@@ -42,7 +42,7 @@ struct CalibrationSheet: View {
                 }
                 .foregroundStyle(TelemetryTheme.textSecondary)
                 Spacer()
-                Text("單位：百萬 Tokens (M)")
+                Text("Units: millions of tokens (M)")
                     .font(.system(size: 10.5, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textMuted)
             }
@@ -89,14 +89,14 @@ struct CalibrationSheet: View {
                 Text(provider.displayName)
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Toggle("含快取總量", isOn: bindingCached)
+                Toggle("Include cached tokens", isOn: bindingCached)
                     .toggleStyle(.switch)
                     .controlSize(.mini)
             }
 
             HStack(spacing: 14) {
                 HStack {
-                    Text("5H 上限 (M):")
+                    Text("5h limit (M):")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(TelemetryTheme.textSecondary)
                     TextField("20", value: binding5h, format: .number)
@@ -105,7 +105,7 @@ struct CalibrationSheet: View {
                 }
 
                 HStack {
-                    Text("7D 上限 (M):")
+                    Text("7d limit (M):")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(TelemetryTheme.textSecondary)
                     TextField("100", value: binding7d, format: .number)
@@ -128,23 +128,23 @@ struct RatesEditorSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("RATES // API 等值單價表 ($ / 1M Tokens)")
+                Text("RATES // API COST PER MILLION TOKENS")
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textPrimary)
                 Spacer()
-                Button("完成") { dismiss() }
+                Button("Done") { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .tint(TelemetryTheme.neonCyan)
             }
 
             HStack {
-                Text("匯率 1 USD =")
+                Text("Exchange rate: 1 USD =")
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textSecondary)
                 TextField("7.83", value: $store.hkdPerUSD, format: .number.precision(.fractionLength(2)))
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 72)
-                Text("HKD (Codex 預設 USD，其餘預設 HKD)")
+                Text("HKD (Codex defaults to USD; other providers to HKD)")
                     .font(.system(size: 11))
                     .foregroundStyle(TelemetryTheme.textMuted)
             }
@@ -174,7 +174,7 @@ struct RatesEditorSheet: View {
             .frame(maxHeight: 340)
 
             HStack {
-                Button("恢復預設單價") {
+                Button("Reset rates to defaults") {
                     store.priceRates = ModelPriceRate.defaults
                     store.hkdPerUSD = 7.83
                 }
@@ -209,16 +209,16 @@ struct DiagnosticsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("DIAG // 本地日誌來源與權限診斷")
+                Text("DIAG // LOG SOURCES AND PERMISSIONS")
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textPrimary)
                 Spacer()
-                Button("完成") { dismiss() }
+                Button("Done") { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .tint(TelemetryTheme.neonPurple)
             }
 
-            Toggle("Sample Preview Mode (顯示模擬資料以預覽所有圖表)", isOn: Binding(
+            Toggle("Preview with demo data", isOn: Binding(
                 get: { store.isSamplePreviewActive },
                 set: { store.toggleSamplePreview($0) }
             ))
@@ -245,14 +245,14 @@ struct DiagnosticsSheet: View {
             }
 
             HStack {
-                Button("恢復預設路徑") {
+                Button("Reset paths to defaults") {
                     store.resetDirectoryPaths()
                 }
                 .foregroundStyle(TelemetryTheme.textSecondary)
 
                 Spacer()
 
-                Button("立即重新掃描") {
+                Button("Rescan Now") {
                     store.refreshNow()
                 }
             }
@@ -282,7 +282,7 @@ struct DiagnosticsSheet: View {
 
                 Spacer()
 
-                Button("選擇目錄 / 授權") {
+                Button("Choose Folder") {
                     store.pickDirectory(for: group)
                 }
                 .font(.system(size: 11))

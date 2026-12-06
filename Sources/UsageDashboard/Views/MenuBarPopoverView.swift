@@ -57,7 +57,7 @@ struct MenuBarPopoverView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 10, weight: .semibold))
-                    Text("刷新")
+                    Text("Refresh")
                         .font(.system(size: 11, weight: .medium))
                 }
                 .foregroundStyle(TelemetryTheme.textPrimary)
@@ -272,7 +272,7 @@ struct MenuBarPopoverView: View {
                         Image(systemName: activityCollapsed ? "chevron.right" : "chevron.down")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(TelemetryTheme.textSecondary)
-                        Text("任務動態")
+                        Text("Activity")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(TelemetryTheme.textSecondary)
                     }
@@ -280,13 +280,13 @@ struct MenuBarPopoverView: View {
                 .buttonStyle(.plain)
 
                 if store.unreadCount > 0 {
-                    TelemetryBadge(text: "未讀 \(store.unreadCount)", color: TelemetryTheme.neonMagenta)
+                    TelemetryBadge(text: "\(store.unreadCount) unread", color: TelemetryTheme.neonMagenta)
                 }
 
                 Spacer()
 
                 if store.unreadCount > 0 {
-                    Button("全部已讀") {
+                    Button("Mark all read") {
                         store.markAllRead()
                     }
                     .font(.system(size: 10, weight: .medium))
@@ -302,7 +302,7 @@ struct MenuBarPopoverView: View {
                     .buttonStyle(.plain)
                 }
 
-                Button(activityCollapsed ? "展開" : "摺疊") {
+                Button(activityCollapsed ? "Expand" : "Collapse") {
                     withAnimation(.easeInOut(duration: 0.16)) {
                         activityCollapsed.toggle()
                     }
@@ -322,7 +322,7 @@ struct MenuBarPopoverView: View {
 
             if !activityCollapsed {
                 if store.activityFeed.isEmpty {
-                    Text("尚無本地任務紀錄，可點擊 OPEN HUB 檢查路徑或開啟預覽")
+                    Text("No local activity yet. Open the dashboard to check log paths or preview demo data.")
                         .font(.system(size: 11))
                         .foregroundStyle(TelemetryTheme.textMuted)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -369,7 +369,7 @@ struct MenuBarPopoverView: View {
                 Spacer()
 
                 if item.isUnread {
-                    Text("未讀")
+                    Text("Unread")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(TelemetryTheme.neonMagenta)
                 } else {
@@ -397,7 +397,7 @@ struct MenuBarPopoverView: View {
             Group {
                 switch store.currencyMode {
                 case .splitNative:
-                    Text("24H \(tokensText) · Codex \(TelemetryFormat.currency(split.codexUSD, code: .usd, hkdPerUSD: store.hkdPerUSD)) · 他 \(TelemetryFormat.currency(split.nonCodexHKD / store.hkdPerUSD, code: .hkd, hkdPerUSD: store.hkdPerUSD))")
+                    Text("24H \(tokensText) · Codex \(TelemetryFormat.currency(split.codexUSD, code: .usd, hkdPerUSD: store.hkdPerUSD)) · Other \(TelemetryFormat.currency(split.nonCodexHKD / store.hkdPerUSD, code: .hkd, hkdPerUSD: store.hkdPerUSD))")
                 case .hkdOnly:
                     let totalUSD = split.codexUSD + (split.nonCodexHKD / store.hkdPerUSD)
                     Text("24H \(tokensText) · ≈ \(TelemetryFormat.currency(totalUSD, code: .hkd, hkdPerUSD: store.hkdPerUSD))")
@@ -410,6 +410,7 @@ struct MenuBarPopoverView: View {
             .monospacedDigit()
             .foregroundStyle(TelemetryTheme.textSecondary)
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
 
             Spacer()
 

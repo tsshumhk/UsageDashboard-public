@@ -226,12 +226,12 @@ struct RollingQuotaDetailStrip: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("\(provider.displayName) 帳戶額度剩餘估算")
+                Text("\(provider.displayName) estimated quota remaining")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(TelemetryTheme.textPrimary)
 
                 TelemetryBadge(
-                    text: includeCached ? "含快取總量" : "不含快取",
+                    text: includeCached ? "Includes cache" : "Excludes cache",
                     color: TelemetryTheme.textSecondary
                 )
 
@@ -240,7 +240,7 @@ struct RollingQuotaDetailStrip: View {
                 Button(action: onCalibrate) {
                     HStack(spacing: 4) {
                         Image(systemName: "slider.horizontal.3")
-                        Text("設定上限")
+                        Text("Set Limits")
                     }
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(TelemetryTheme.textSecondary)
@@ -259,7 +259,7 @@ struct RollingQuotaDetailStrip: View {
             HStack(spacing: 12) {
                 if provider == .codex {
                     windowBox(
-                        title: "每週 (7 天) 視窗 · CODEX 主限制",
+                        title: "Rolling 7-day window · Codex primary limit",
                         subtitle: "Codex 7D Rolling Limit",
                         remainingPct: snapshot.remaining7dPercent,
                         used: snapshot.used7dTokens,
@@ -271,8 +271,8 @@ struct RollingQuotaDetailStrip: View {
                     )
 
                     windowBox(
-                        title: "每 5 小時滾動視窗",
-                        subtitle: "短期限制參考 (Rolling 5h)",
+                        title: "Rolling 5-hour window",
+                        subtitle: "Short-term limit estimate",
                         remainingPct: snapshot.remaining5hPercent,
                         used: snapshot.used5hTokens,
                         limit: snapshot.limit5hTokens,
@@ -283,8 +283,8 @@ struct RollingQuotaDetailStrip: View {
                     )
                 } else {
                     windowBox(
-                        title: "每 5 小時滾動視窗",
-                        subtitle: "短期限制參考 (Rolling 5h)",
+                        title: "Rolling 5-hour window",
+                        subtitle: "Short-term limit estimate",
                         remainingPct: snapshot.remaining5hPercent,
                         used: snapshot.used5hTokens,
                         limit: snapshot.limit5hTokens,
@@ -295,8 +295,8 @@ struct RollingQuotaDetailStrip: View {
                     )
 
                     windowBox(
-                        title: "每週 (7 天) 視窗",
-                        subtitle: "每週總量參考 (Rolling 7d)",
+                        title: "Rolling 7-day window",
+                        subtitle: "Weekly total estimate",
                         remainingPct: snapshot.remaining7dPercent,
                         used: snapshot.used7dTokens,
                         limit: snapshot.limit7dTokens,
@@ -334,7 +334,7 @@ struct RollingQuotaDetailStrip: View {
                         .foregroundStyle(TelemetryTheme.textMuted)
                 }
                 Spacer()
-                Text("剩餘 \(TelemetryFormat.compactPercent(remainingPct))")
+                Text("Remaining: \(TelemetryFormat.compactPercent(remainingPct))")
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(provider.accentColor)
@@ -351,21 +351,21 @@ struct RollingQuotaDetailStrip: View {
             .frame(height: 6)
 
             HStack {
-                Text("已用 \(TelemetryFormat.tokens(used)) / 上限 \(TelemetryFormat.tokens(limit))")
+                Text("Used: \(TelemetryFormat.tokens(used)) / Limit: \(TelemetryFormat.tokens(limit))")
                 Spacer()
-                Text("\(calls) 次呼叫")
+                Text("\(calls) \(calls == 1 ? "call" : "calls")")
             }
             .font(.system(size: 10.5, weight: .medium, design: .monospaced))
             .monospacedDigit()
             .foregroundStyle(TelemetryTheme.textSecondary)
 
             HStack {
-                Text("剩餘估算 \(TelemetryFormat.tokens(remaining))")
+                Text("Estimated remaining: \(TelemetryFormat.tokens(remaining))")
                 Spacer()
                 if let releaseDate, calls > 0 {
-                    Text("最早用量將於 \(TelemetryFormat.countdown(until: releaseDate)) 後開始釋放")
+                    Text("Oldest usage rolls off in \(TelemetryFormat.countdown(until: releaseDate))")
                 } else {
-                    Text("目前視窗無消耗")
+                    Text("No usage in this window")
                 }
             }
             .font(.system(size: 10))
@@ -443,10 +443,11 @@ struct KPICardsRow: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
 
-                Text("AG/GCLI: HKD · Codex: USD · 省 \(TelemetryFormat.currency(cost.cacheSavingsUSD, code: .hkd, hkdPerUSD: store.hkdPerUSD))")
+                Text("Cache savings: \(TelemetryFormat.currency(cost.cacheSavingsUSD, code: .hkd, hkdPerUSD: store.hkdPerUSD))")
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textSecondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             } else {
                 let providerHint: AgentProvider? = store.selectedGroup == .codex ? .codex : .antigravityGemini
                 let code = store.currencyFor(provider: providerHint)
@@ -456,10 +457,11 @@ struct KPICardsRow: View {
                     .foregroundStyle(store.selectedGroup == .codex ? TelemetryTheme.neonAmber : TelemetryTheme.neonEmerald)
                     .lineLimit(1)
 
-                Text("省 \(TelemetryFormat.currency(cost.cacheSavingsUSD, code: code, hkdPerUSD: store.hkdPerUSD)) VIA CACHE")
+                Text("Cache savings: \(TelemetryFormat.currency(cost.cacheSavingsUSD, code: code, hkdPerUSD: store.hkdPerUSD))")
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textSecondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
         }
         .padding(12)
@@ -507,7 +509,7 @@ struct PlatformCostComparisonView: View {
 
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("PLATFORM API EQUIVALENT COST // 各平台等值成本對比 (\(store.selectedTimeRange.label))")
+                Text("API COST ESTIMATES BY PLATFORM (\(store.selectedTimeRange.label))")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textSecondary)
 
@@ -517,14 +519,14 @@ struct PlatformCostComparisonView: View {
                     .font(.system(size: 10.5, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textMuted)
 
-                Button("單價表 →", action: onOpenRates)
+                Button("Rate Table →", action: onOpenRates)
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(TelemetryTheme.neonMagenta)
                     .buttonStyle(.plain)
             }
 
             if summaries.isEmpty {
-                Text("此時間區間內無平台用量數據")
+                Text("No platform usage in this time range.")
                     .font(.system(size: 11))
                     .foregroundStyle(TelemetryTheme.textMuted)
                     .padding(.vertical, 8)
@@ -572,7 +574,7 @@ struct PlatformCostComparisonView: View {
                             }
                             .monospacedDigit()
 
-                            Text("\(TelemetryFormat.tokens(item.totalTokens)) · \(item.calls) CALLS · 省 \(store.formatCost(item.savingsUSD, for: item.provider))")
+                            Text("\(TelemetryFormat.tokens(item.totalTokens)) · \(item.calls) CALLS · Saved \(store.formatCost(item.savingsUSD, for: item.provider))")
                                 .font(.system(size: 9.5, design: .monospaced))
                                 .foregroundStyle(TelemetryTheme.textMuted)
                                 .lineLimit(1)
@@ -616,7 +618,7 @@ struct ModelDistributionCard: View {
             }
 
             if rows.isEmpty {
-                Text("尚無模型分佈資料")
+                Text("No model usage yet.")
                     .font(.system(size: 11))
                     .foregroundStyle(TelemetryTheme.textMuted)
                     .frame(maxWidth: .infinity, minHeight: 160)
@@ -700,7 +702,7 @@ struct ModelDistributionCard: View {
                     .font(.system(size: 9.5, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textMuted)
                 Spacer()
-                Text("省 \(store.formatCost(row.cost.cacheSavingsUSD, for: row.provider))")
+                Text("Saved \(store.formatCost(row.cost.cacheSavingsUSD, for: row.provider))")
                     .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.neonEmerald)
             }
@@ -772,7 +774,7 @@ struct UsageSpectrumAndSessionsCard: View {
             }
 
             if sessions.isEmpty {
-                Text("尚無對話紀錄")
+                Text("No session history yet.")
                     .font(.system(size: 11))
                     .foregroundStyle(TelemetryTheme.textMuted)
                     .padding(.vertical, 12)

@@ -13,7 +13,7 @@ A native macOS menu-bar dashboard for viewing recent AI usage and estimated quot
 
 </details>
 
-Both previews use built-in demo data, not real account activity.
+Both previews use demo data, not real account activity. Interface labels are in English; session titles from local logs keep their original text.
 
 ## Build and run
 

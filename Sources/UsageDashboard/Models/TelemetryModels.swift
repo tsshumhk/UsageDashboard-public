@@ -137,7 +137,7 @@ enum CurrencyDisplayMode: String, CaseIterable, Codable, Identifiable, Sendable 
 
     var shortLabel: String {
         switch self {
-        case .splitNative: return "CX:USD / 他:HKD"
+        case .splitNative: return "CX:USD / Other:HKD"
         case .hkdOnly: return "HKD HK$"
         case .usdOnly: return "USD $"
         }
@@ -164,16 +164,6 @@ enum TimeRangeFilter: String, CaseIterable, Codable, Identifiable, Sendable {
     var id: String { rawValue }
 
     var label: String { rawValue }
-
-    var zhLabel: String {
-        switch self {
-        case .fiveHours: return "5小時"
-        case .twentyFourHours: return "24小時"
-        case .sevenDays: return "7天"
-        case .thirtyDays: return "30天"
-        case .all: return "全部"
-        }
-    }
 
     var durationSeconds: TimeInterval? {
         switch self {
@@ -423,10 +413,10 @@ enum TelemetryFormat {
 
     static func relativeTime(from date: Date, now: Date = Date()) -> String {
         let delta = max(0, Int(now.timeIntervalSince(date)))
-        if delta < 60 { return "剛剛" }
-        if delta < 3600 { return "\(delta / 60)m" }
-        if delta < 86400 { return "\(delta / 3600)小時前" }
-        return "\(delta / 86400)天前"
+        if delta < 60 { return "Just now" }
+        if delta < 3600 { return "\(delta / 60)m ago" }
+        if delta < 86400 { return "\(delta / 3600)h ago" }
+        return "\(delta / 86400)d ago"
     }
 }
 
