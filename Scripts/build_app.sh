@@ -16,7 +16,7 @@ export CLANG_MODULE_CACHE_PATH=/tmp/clang-cache
 export SWIFTPM_MODULECACHE_OVERRIDE=/tmp/clang-cache
 export TMPDIR=/tmp
 
-SWIFT_FLAGS=(--disable-sandbox --scratch-path /tmp/usagedashboard-build --cache-path /tmp/swiftpm-cache -Xswiftc -module-cache-path -Xswiftc /tmp/clang-cache)
+SWIFT_FLAGS=(--disable-sandbox --scratch-path "$ROOT_DIR/.build" --cache-path /tmp/swiftpm-cache -Xswiftc -module-cache-path -Xswiftc /tmp/clang-cache)
 swift build -c release "${SWIFT_FLAGS[@]}"
 
 BIN_PATH="$(swift build -c release "${SWIFT_FLAGS[@]}" --show-bin-path)/$APP_NAME"
@@ -156,9 +156,9 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.0.0</string>
+  <string>1.0.1</string>
   <key>CFBundleVersion</key>
-  <string>1</string>
+  <string>2</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>NSHighResolutionCapable</key>

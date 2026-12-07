@@ -23,7 +23,8 @@ final class TelemetryStore {
     }
     var isFloatingPillVisible: Bool = true {
         didSet {
-            persistSettings()
+            guard isFloatingPillVisible != oldValue else { return }
+            defaults.set(isFloatingPillVisible, forKey: Keys.floatingPill)
             onPillVisibilityChanged?(isFloatingPillVisible)
         }
     }
@@ -61,7 +62,7 @@ final class TelemetryStore {
     }
 
     private var refreshTimer: Timer?
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
     private enum Keys {
         static let currencyMode = "telemetry.currencyMode"
@@ -76,7 +77,9 @@ final class TelemetryStore {
         static let readSessions = "telemetry.readSessions"
     }
 
-    init() {
+    init(defaults: UserDefaults = .standard, startRefreshing: Bool = true) {
+        self.defaults = defaults
+        self.isFloatingPillVisible = defaults.object(forKey: Keys.floatingPill) as? Bool ?? true
         self.antigravityPath = defaults.string(forKey: Keys.antigravityPath)
             ?? AntigravityLogParser.defaultDirectory().path
         self.codexPath = defaults.string(forKey: Keys.codexPath)
@@ -85,8 +88,10 @@ final class TelemetryStore {
             ?? GeminiCLILogParser.defaultDirectory().path
 
         loadSettings()
-        refreshNow()
-        restartAutoRefreshTimer()
+        if startRefreshing {
+            refreshNow()
+            restartAutoRefreshTimer()
+        }
     }
 
     // MARK: - Refresh & Parsing
@@ -632,7 +637,6 @@ final class TelemetryStore {
         defaults.set(currencyMode.rawValue, forKey: Keys.currencyMode)
         defaults.set(hkdPerUSD, forKey: Keys.hkdPerUSD)
         defaults.set(autoRefreshEnabled, forKey: Keys.autoRefresh)
-        defaults.set(isFloatingPillVisible, forKey: Keys.floatingPill)
 
         if let data = try? JSONEncoder().encode(quotaConfigs) {
             defaults.set(data, forKey: Keys.quotaConfigs)
@@ -659,10 +663,6 @@ final class TelemetryStore {
         if defaults.object(forKey: Keys.autoRefresh) != nil {
             autoRefreshEnabled = defaults.bool(forKey: Keys.autoRefresh)
         }
-        if defaults.object(forKey: Keys.floatingPill) != nil {
-            isFloatingPillVisible = defaults.bool(forKey: Keys.floatingPill)
-        }
-
         if let data = defaults.data(forKey: Keys.quotaConfigs),
            let decoded = try? JSONDecoder().decode([AgentProvider: AgentQuotaConfig].self, from: data) {
             quotaConfigs = decoded

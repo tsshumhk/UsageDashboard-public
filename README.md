@@ -1,6 +1,6 @@
 # UsageDashboard
 
-A native macOS menu-bar dashboard for viewing recent AI usage and estimated quotas from Antigravity, Codex, and Gemini CLI. It includes a two-row menu-bar meter, a floating widget, and a detailed usage window. Quota and cost figures are estimates, not provider billing records.
+A native macOS menu-bar dashboard for viewing recent AI usage and estimated quotas from Antigravity, Codex, and Gemini CLI. It includes a two-row menu-bar meter, a Mini Mode widget, and a detailed usage window. Quota and cost figures are estimates, not provider billing records.
 
 ## Screenshots
 
@@ -14,6 +14,8 @@ A native macOS menu-bar dashboard for viewing recent AI usage and estimated quot
 </details>
 
 Both previews use demo data, not real account activity. Interface labels are in English; session titles from local logs keep their original text.
+
+The menu-bar item starts even when macOS restores the app without opening the dashboard. The Mini Mode switch is remembered across launches.
 
 ## Build and run
 

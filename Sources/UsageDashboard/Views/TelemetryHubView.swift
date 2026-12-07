@@ -68,11 +68,11 @@ struct TelemetryHubView: View {
                 }
 
                 HStack(spacing: 6) {
-                    Text("FLOATING PILL")
+                    Text("Mini Mode")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .tracking(0.8)
                         .foregroundStyle(store.isFloatingPillVisible ? TelemetryTheme.neonCyan : TelemetryTheme.textSecondary)
-                    Toggle("", isOn: $store.isFloatingPillVisible)
+                    Toggle("Mini Mode", isOn: $store.isFloatingPillVisible)
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.mini)

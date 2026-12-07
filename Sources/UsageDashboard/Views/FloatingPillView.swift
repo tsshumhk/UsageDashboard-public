@@ -89,7 +89,8 @@ struct FloatingPillView: View {
                     .foregroundStyle(TelemetryTheme.textMuted)
             }
             .buttonStyle(.plain)
-            .help("Hide Floating Pill")
+            .help("Hide Mini Mode")
+            .accessibilityLabel("Hide Mini Mode")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
