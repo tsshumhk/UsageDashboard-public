@@ -4,7 +4,7 @@ A native macOS menu-bar dashboard for viewing recent AI usage and estimated quot
 
 ## Screenshots
 
-![UsageDashboard overview with four provider cards, quota windows, and usage totals](docs/screenshots/dashboard.png)
+![UsageDashboard overview with four provider cards, quota windows, and usage totals](docs/screenshots/dashboard.webp)
 
 <details>
 <summary>See the menu-bar popover</summary>
@@ -13,7 +13,7 @@ A native macOS menu-bar dashboard for viewing recent AI usage and estimated quot
 
 </details>
 
-Both previews use demo data, not real account activity. Interface labels are in English; session titles from local logs keep their original text.
+Previews for version **1.0.3** render the current app views using synthetic data, not real account activity. Interface labels are in English; session titles from local logs keep their original text.
 
 The menu-bar item starts even when macOS restores the app without opening the dashboard. The Mini Mode switch is remembered across launches.
 
@@ -68,3 +68,8 @@ On macOS, run the currency fixture (add `--live` to check the public rate endpoi
 swiftc -swift-version 6 -parse-as-library Sources/UsageDashboard/{Models,Services}/*.swift Scripts/verify_currencies.swift -o /tmp/verify-currencies
 /tmp/verify-currencies
 ```
+
+## Documentation release checklist
+
+- Update this README and edition-specific handover or release notes in the same change as the feature.
+- For a visible change, regenerate affected screenshots from that edition with synthetic data. Check the images, captions and relative links before publishing. Never copy private screenshots, account details, live usage or settings into the public repository.
