@@ -4,16 +4,31 @@ A native macOS menu-bar dashboard for viewing recent AI usage and estimated quot
 
 ## Screenshots
 
-![UsageDashboard overview with four provider cards, quota windows, and usage totals](docs/screenshots/dashboard.webp)
+The public edition shows Antigravity Gemini, Antigravity Claude/GPT, OpenAI Codex and Gemini CLI.
+
+![Full dashboard: provider quotas, usage totals, cost by platform, model distribution, and activity](docs/screenshots/dashboard.webp)
 
 <details>
-<summary>See the menu-bar popover</summary>
+<summary>See the macOS menu-bar meter, popover and Mini Mode</summary>
 
-<img src="docs/screenshots/menu-bar.png" alt="Menu-bar popover with five-hour and seven-day quotas for each provider" width="400">
+**Menu-bar meter**
+
+![Menu-bar meter with the supported quota indicators](docs/screenshots/status-meter.png)
+
+**Popover (top and scrolled)**
+
+The public popover scrolls. The first image starts at the top; the second shows the full Gemini CLI card.
+
+<img src="docs/screenshots/menu-bar.png" alt="Top of the public popover, with the Antigravity and Codex quota cards" width="380">
+<img src="docs/screenshots/menu-bar-scrolled.png" alt="Lower public popover, including the full Gemini CLI quota card" width="380">
+
+**Mini Mode**
+
+![Mini Mode floating quota display](docs/screenshots/mini-mode.png)
 
 </details>
 
-Previews for version **1.0.3** render the current app views using synthetic data, not real account activity. Interface labels are in English; session titles from local logs keep their original text.
+Previews are from version **1.0.3** and use synthetic data, not real account activity. Interface labels are in English; session titles from local logs keep their original text.
 
 The menu-bar item starts even when macOS restores the app without opening the dashboard. The Mini Mode switch is remembered across launches.
 
