@@ -56,6 +56,43 @@ final class TelemetryStore {
     private(set) var lastUpdated: Date = Date()
     private(set) var isRefreshing: Bool = false
 
+    private(set) var isCheckingAntigravityQuota = false
+    private(set) var antigravityQuotaNotice: String?
+    private var officialAntigravity = AntigravityOfficialQuotas()
+    private var reportedCodex = ProviderQuotaReadings()
+
+    func providerQuotaReadings(for provider: AgentProvider) -> ProviderQuotaReadings {
+        guard !isSamplePreviewActive else { return ProviderQuotaReadings() }
+        switch provider {
+            case .antigravityGemini: return officialAntigravity.gemini
+            case .antigravityClaude: return officialAntigravity.thirdParty
+            case .codex: return reportedCodex
+            case .geminiCLI: return ProviderQuotaReadings()
+        }
+    }
+
+    func checkAntigravityQuota() {
+        guard !isSamplePreviewActive, !isCheckingAntigravityQuota else { return }
+        isCheckingAntigravityQuota = true
+        antigravityQuotaNotice = nil
+        Task.detached(priority: .utility) {
+            let result = AntigravityQuotaCheck.fetch()
+            await MainActor.run {
+                self.isCheckingAntigravityQuota = false
+                switch result {
+                    case .success(let readings):
+                        self.officialAntigravity = readings
+                    case .cliMissing:
+                        self.officialAntigravity = AntigravityOfficialQuotas()
+                        self.antigravityQuotaNotice = "Install and sign in to the official agy CLI first."
+                    case .unavailable:
+                        self.officialAntigravity = AntigravityOfficialQuotas()
+                        self.antigravityQuotaNotice = "Could not read quota. Check agy sign-in and version."
+                }
+            }
+        }
+    }
+
     // MARK: - Unread Activity Tracking
     var readSessionTimestamps: [String: Date] = [:] {
         didSet { persistReadState() }
@@ -136,6 +173,7 @@ final class TelemetryStore {
             await MainActor.run {
                 self.events = combined
                 self.diagnostics = diags
+                self.reportedCodex = cx.reportedQuota
                 self.lastUpdated = Date()
                 self.isRefreshing = false
                 self.onTelemetryUpdated?()

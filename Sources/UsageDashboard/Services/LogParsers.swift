@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 
 // MARK: - Shared Helpers
 
@@ -64,6 +65,7 @@ enum LogParsingHelpers {
 struct ParserOutput: Sendable {
     let events: [UsageEvent]
     let diagnostic: LogSourceDiagnostic
+    var reportedQuota = ProviderQuotaReadings()
 }
 
 // MARK: - Antigravity Parser
@@ -254,6 +256,7 @@ enum CodexLogParser {
         }
 
         var events: [UsageEvent] = []
+        var reportedQuota = ProviderQuotaReadings()
         for fileURL in files {
             let rows = LogParsingHelpers.extractJSONLines(from: fileURL)
             var sessionId = fileURL.deletingPathExtension().lastPathComponent
@@ -268,6 +271,13 @@ enum CodexLogParser {
             for row in rows {
                 let rowType = row["type"] as? String ?? ""
                 let payload = row["payload"] as? [String: Any]
+
+                if rowType == "event_msg", let payload,
+                   (payload["type"] as? String) == "token_count",
+                   let recordedAt = LogParsingHelpers.parseISO8601(row["timestamp"] as? String),
+                   recordedAt.timeIntervalSinceNow <= 60 {
+                    reportedQuota.merge(ProviderQuotaDecoder.codex(payload, observedAt: recordedAt))
+                }
 
                 if rowType == "session_meta", let payload {
                     if let id = payload["id"] as? String, !id.isEmpty {
@@ -362,7 +372,8 @@ enum CodexLogParser {
                 filesScanned: files.count,
                 eventsParsed: events.count,
                 note: files.isEmpty ? "No rollout *.jsonl files found yet" : "OK"
-            )
+            ),
+            reportedQuota: reportedQuota
         )
     }
 }
@@ -531,5 +542,97 @@ enum SampleTelemetryGenerator {
             }
         }
         return events
+    }
+}
+
+// MARK: - Provider-reported quota
+
+struct ProviderQuotaWindow: Sendable {
+    let remaining: Double
+    let observedAt: Date
+    let resetsAt: Date?
+
+    func isCurrent(at now: Date, maxAge: TimeInterval) -> Bool {
+        let age = now.timeIntervalSince(observedAt)
+        return age >= -60 && age <= maxAge && (resetsAt.map { $0 > now } ?? true)
+    }
+}
+
+struct ProviderQuotaReadings: Sendable {
+    var fiveHour: ProviderQuotaWindow?
+    var sevenDay: ProviderQuotaWindow?
+
+    mutating func merge(_ other: Self) {
+        if let value = other.fiveHour, fiveHour.map({ $0.observedAt <= value.observedAt }) ?? true {
+            fiveHour = value
+        }
+        if let value = other.sevenDay, sevenDay.map({ $0.observedAt <= value.observedAt }) ?? true {
+            sevenDay = value
+        }
+    }
+}
+
+struct AntigravityOfficialQuotas: Sendable {
+    var gemini = ProviderQuotaReadings()
+    var thirdParty = ProviderQuotaReadings()
+}
+
+enum ProviderQuotaDecoder {
+    private static func number(_ any: Any?) -> Double? {
+        guard let n = any as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(),
+              n.doubleValue.isFinite else { return nil }
+        return n.doubleValue
+    }
+
+    static func codex(_ payload: [String: Any], observedAt: Date) -> ProviderQuotaReadings {
+        var result = ProviderQuotaReadings()
+        guard let limits = payload["rate_limits"] as? [String: Any],
+              limits["limit_id"] == nil || limits["limit_id"] is NSNull || (limits["limit_id"] as? String) == "codex"
+        else { return result }
+        for key in ["primary", "secondary"] {
+            guard let slot = limits[key] as? [String: Any],
+                  let used = number(slot["used_percent"]), (0...100).contains(used),
+                  let seconds = number(slot["resets_at"]), seconds > 0,
+                  let minutes = number(slot["window_minutes"]) else { continue }
+            let window = ProviderQuotaWindow(remaining: 100 - used, observedAt: observedAt,
+                                             resetsAt: Date(timeIntervalSince1970: seconds))
+            if minutes == 300 { result.fiveHour = window }
+            if minutes == 10080 { result.sevenDay = window }
+        }
+        return result
+    }
+
+    static func antigravity(_ data: Data, observedAt: Date) -> AntigravityOfficialQuotas? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let command = root["command"] as? [String: Any],
+              let body = command["data"] as? [String: Any],
+              let groups = body["groups"] as? [[String: Any]] else { return nil }
+
+        var result = AntigravityOfficialQuotas()
+        var found = false
+        for group in groups {
+            guard let buckets = group["buckets"] as? [[String: Any]] else { continue }
+            for bucket in buckets {
+                guard let fraction = number(bucket["remaining_fraction"]), (0...1).contains(fraction),
+                      let id = bucket["id"] as? String else { continue }
+                let reset: Date?
+                if let rawReset = bucket["reset_time"], !(rawReset is NSNull) {
+                    guard let date = LogParsingHelpers.parseISO8601(rawReset as? String) else { continue }
+                    reset = date.timeIntervalSince1970 == 0 && fraction == 1 ? nil : date
+                } else {
+                    reset = nil
+                }
+                let reading = ProviderQuotaWindow(remaining: fraction * 100, observedAt: observedAt, resetsAt: reset)
+                switch id.lowercased() {
+                case "gemini-5h": result.gemini.fiveHour = reading
+                case "gemini-weekly": result.gemini.sevenDay = reading
+                case "3p-5h": result.thirdParty.fiveHour = reading
+                case "3p-weekly": result.thirdParty.sevenDay = reading
+                default: continue
+                }
+                found = true
+            }
+        }
+        return found ? result : nil
     }
 }

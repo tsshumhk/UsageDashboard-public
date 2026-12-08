@@ -41,3 +41,17 @@ swiftc -swift-version 6 -parse-as-library \
   Scripts/verify_parsers.swift -o /tmp/verify-usage-dashboard
 /tmp/verify-usage-dashboard
 ```
+
+## Quota sources
+
+- The menu-bar and Mini Mode retain their existing local estimates and layout. The popover labels those estimates and shows when the logs were last checked.
+- In the popover, **Check Antigravity Quota** runs Google's official [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/) on demand (CLI 1.5.22 or later, already signed in with the relevant Google account). The app does not install the CLI or sign in. It does not query Google automatically. Gemini and Claude/GPT 5-hour and weekly windows are shown only when returned by the CLI. A reading is stale after 15 minutes or when its reported reset passes.
+- The Codex rows show the latest reported 5-hour and 7-day `rate_limits` from the already configured local Codex logs. These are snapshots, not an account query. A snapshot expires after one hour or at reset, whichever comes first. An expired or missing snapshot is never treated as 100%. Gemini CLI remains estimate-only.
+- Official readings are held in app memory. Sample Preview does not query Google or display real quota data. No plugin or Node.js dependency is required.
+
+Run the synthetic quota parser checks on macOS:
+
+```sh
+swiftc -swift-version 6 -parse-as-library Sources/UsageDashboard/Models/TelemetryModels.swift Sources/UsageDashboard/Services/LogParsers.swift Scripts/verify_provider_quotas.swift -o /tmp/verify-provider-quotas
+/tmp/verify-provider-quotas
+```

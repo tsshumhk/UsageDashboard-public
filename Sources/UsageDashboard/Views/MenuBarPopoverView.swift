@@ -17,12 +17,16 @@ struct MenuBarPopoverView: View {
             headerBar
 
             controlsBar
+            officialQuotaControls
 
-            VStack(spacing: 8) {
-                ForEach(AgentProvider.allCases) { provider in
-                    quotaCard(for: provider)
+            ScrollView {
+                VStack(spacing: 8) {
+                    ForEach(AgentProvider.allCases) { provider in
+                        quotaCard(for: provider)
+                    }
                 }
             }
+            .frame(maxHeight: 420)
 
             activitySection
 
@@ -117,6 +121,64 @@ struct MenuBarPopoverView: View {
         .telemetryCard(cornerRadius: 8, fillColor: TelemetryTheme.bgSurface.opacity(0.8))
     }
 
+
+    private func quotaSources(for provider: AgentProvider) -> some View {
+        let readings = store.providerQuotaReadings(for: provider)
+        let now = Date()
+        return VStack(alignment: .leading, spacing: 3) {
+            if !store.isSamplePreviewActive, provider != .geminiCLI {
+                quotaSourceLine("5H", reading: readings.fiveHour, provider: provider, now: now)
+                quotaSourceLine("7D", reading: readings.sevenDay, provider: provider, now: now)
+            }
+            if store.isSamplePreviewActive {
+                Text("Demo data")
+            } else {
+                Text("Bars above: local estimates · checked \(store.lastUpdated.formatted(date: .abbreviated, time: .shortened))")
+            }
+        }
+        .font(.system(size: 9, weight: .medium))
+        .foregroundStyle(TelemetryTheme.textSecondary)
+    }
+
+    private func quotaSourceLine(_ label: String, reading: ProviderQuotaWindow?, provider: AgentProvider, now: Date) -> some View {
+        let source = provider == .codex ? "Codex snapshot" : "Google quota"
+        let maxAge: TimeInterval = provider == .codex ? 3600 : 900
+        let detail: String
+        if let reading {
+            let checked = reading.observedAt.formatted(date: .abbreviated, time: .shortened)
+            if reading.isCurrent(at: now, maxAge: maxAge) {
+                let reset = reading.resetsAt.map { " · resets \($0.formatted(date: .abbreviated, time: .shortened))" } ?? ""
+                detail = "\(source): \(TelemetryFormat.compactPercent(reading.remaining)) · \(checked)\(reset)"
+            } else {
+                detail = "\(source) stale · \(checked)"
+            }
+        } else {
+            detail = "\(source) unavailable"
+        }
+        return Text("\(label) · \(detail)")
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var officialQuotaControls: some View {
+        HStack(spacing: 8) {
+            Button {
+                store.checkAntigravityQuota()
+            } label: {
+                Label(store.isCheckingAntigravityQuota ? "Checking…" : "Check Antigravity Quota", systemImage: "arrow.clockwise")
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            .buttonStyle(.bordered)
+            .disabled(store.isCheckingAntigravityQuota || store.isSamplePreviewActive)
+
+            if let notice = store.antigravityQuotaNotice, !store.isSamplePreviewActive {
+                Text(notice)
+                    .font(.system(size: 9))
+                    .foregroundStyle(TelemetryTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     private func quotaCard(for provider: AgentProvider) -> some View {
         let snap = store.quotaSnapshot(for: provider)
         let events24h = store.events(for: provider, in: .twentyFourHours)
@@ -203,12 +265,14 @@ struct MenuBarPopoverView: View {
                     )
                 }
 
+                quotaSources(for: provider)
+
                 HStack {
                     let resetDate = isWeeklyPrimary ? snap.release7dDate : snap.release5hDate
                     let activeCalls = isWeeklyPrimary ? snap.calls7d : snap.calls5h
                     let resetText = activeCalls == 0
-                        ? "FULL"
-                        : "\(isWeeklyPrimary ? "7D RESET" : "RESET") \(TelemetryFormat.countdown(until: resetDate))"
+                        ? "EST. FULL"
+                        : "\(isWeeklyPrimary ? "EST. 7D RESET" : "EST. RESET") \(TelemetryFormat.countdown(until: resetDate))"
                     Text(resetText)
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(TelemetryTheme.textMuted)
