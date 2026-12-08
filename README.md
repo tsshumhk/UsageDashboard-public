@@ -58,4 +58,13 @@ swiftc -swift-version 6 -parse-as-library Sources/UsageDashboard/Models/Telemetr
 
 ### Display currency
 
-Choose USD, HKD, or Split from the Dashboard header or the menu-bar popover. The app saves your choice across launches. Fresh public installations default to USD; existing saved selections are preserved.
+Choose USD, HKD, EUR, GBP, JPY, CNY, TWD, CAD or AUD in the Dashboard or menu-bar popover. USD is the default; a supported currency matching your macOS region is suggested, never automatically selected. One selection applies to all cost estimates and is remembered. Existing USD and HKD choices migrate; the old split mode becomes USD.
+
+For a non-USD selection the app looks up a reference exchange rate using [Frankfurter](https://frankfurter.dev/). Only the currency pair is requested; no usage data, credentials, or account details are sent. The rate and source date are shown in the currency menu and the Rates panel. An eligible cached quote works offline for up to seven days from its source date; without one, costs are explicitly shown in USD until a usable quote is available. Use **Refresh exchange rate** in the menu to retry. These are converted cost estimates, not billing amounts. Model price inputs are always in USD.
+
+On macOS, run the currency fixture (add `--live` to check the public rate endpoint):
+
+```bash
+swiftc -swift-version 6 -parse-as-library Sources/UsageDashboard/{Models,Services}/*.swift Scripts/verify_currencies.swift -o /tmp/verify-currencies
+/tmp/verify-currencies
+```

@@ -388,10 +388,9 @@ struct KPICardsRow: View {
 
     var body: some View {
         let cost = store.filteredCostAggregate
-        let split = store.filteredSplitCostSummary
 
         HStack(spacing: 10) {
-            costKPICard(cost: cost, split: split)
+            costKPICard(cost: cost)
 
             kpiCard(
                 title: "TOTAL TOKENS",
@@ -410,68 +409,42 @@ struct KPICardsRow: View {
             kpiCard(
                 title: "FRESH INPUT",
                 value: TelemetryFormat.tokens(store.filteredFreshInputTokens),
-                subtitle: "API \(formatMixedCost(cost.freshInputUSD, isCodexSelected: store.selectedGroup == .codex))",
+                subtitle: "API \(store.formatCost(cost.freshInputUSD))",
                 accent: TelemetryTheme.textPrimary
             )
 
             kpiCard(
                 title: "MODEL OUTPUT",
                 value: TelemetryFormat.tokens(store.filteredOutputTokens),
-                subtitle: "API \(formatMixedCost(cost.outputUSD, isCodexSelected: store.selectedGroup == .codex))",
+                subtitle: "API \(store.formatCost(cost.outputUSD))",
                 accent: TelemetryTheme.textPrimary
             )
         }
     }
 
-    private func costKPICard(cost: CostBreakdown, split: (codexUSD: Double, nonCodexUSD: Double)) -> some View {
+    private func costKPICard(cost: CostBreakdown) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("API EQUIV COST · \(store.selectedTimeRange.label)")
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundStyle(TelemetryTheme.textMuted)
                 .lineLimit(1)
 
-            if store.currencyMode == .splitNative && store.selectedGroup == .all {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(TelemetryFormat.currency(split.nonCodexUSD, code: .hkd, hkdPerUSD: store.hkdPerUSD))
-                        .font(.system(size: 20, weight: .bold, design: .monospaced))
-                        .foregroundStyle(TelemetryTheme.neonEmerald)
-                    Text("+ \(TelemetryFormat.currency(split.codexUSD, code: .usd, hkdPerUSD: store.hkdPerUSD))")
-                        .font(.system(size: 13, weight: .bold, design: .monospaced))
-                        .foregroundStyle(TelemetryTheme.neonAmber)
-                }
+            Text(store.formatCost(cost.totalUSD))
+                .font(.system(size: 22, weight: .bold, design: .monospaced))
                 .monospacedDigit()
+                .foregroundStyle(store.selectedGroup == .codex ? TelemetryTheme.neonAmber : TelemetryTheme.neonEmerald)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+
+            Text("Cache savings: \(store.formatCost(cost.cacheSavingsUSD))")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(TelemetryTheme.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
-
-                Text("Cache savings: \(TelemetryFormat.currency(cost.cacheSavingsUSD, code: .hkd, hkdPerUSD: store.hkdPerUSD))")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(TelemetryTheme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            } else {
-                let providerHint: AgentProvider? = store.selectedGroup == .codex ? .codex : .antigravityGemini
-                let code = store.currencyFor(provider: providerHint)
-                Text(TelemetryFormat.currency(cost.totalUSD, code: code, hkdPerUSD: store.hkdPerUSD))
-                    .font(.system(size: 22, weight: .bold, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(store.selectedGroup == .codex ? TelemetryTheme.neonAmber : TelemetryTheme.neonEmerald)
-                    .lineLimit(1)
-
-                Text("Cache savings: \(TelemetryFormat.currency(cost.cacheSavingsUSD, code: code, hkdPerUSD: store.hkdPerUSD))")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(TelemetryTheme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .telemetryCard(cornerRadius: 10)
-    }
-
-    private func formatMixedCost(_ usd: Double, isCodexSelected: Bool) -> String {
-        let code = store.currencyFor(provider: isCodexSelected ? .codex : .antigravityGemini)
-        return TelemetryFormat.currency(usd, code: code, hkdPerUSD: store.hkdPerUSD)
     }
 
     private func kpiCard(title: String, value: String, subtitle: String, accent: Color) -> some View {
@@ -515,7 +488,7 @@ struct PlatformCostComparisonView: View {
 
                 Spacer()
 
-                Text("1 USD = \(String(format: "%.2f", store.hkdPerUSD)) HKD")
+                Text(store.currencyStatus)
                     .font(.system(size: 10.5, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textMuted)
 
@@ -566,11 +539,6 @@ struct PlatformCostComparisonView: View {
                                 Text(store.formatCost(item.costUSD, for: item.provider))
                                     .font(.system(size: 15, weight: .bold, design: .monospaced))
                                     .foregroundStyle(item.provider.accentColor)
-
-                                let secondaryCode: CurrencyCode = store.currencyFor(provider: item.provider) == .usd ? .hkd : .usd
-                                Text(TelemetryFormat.currency(item.costUSD, code: secondaryCode, hkdPerUSD: store.hkdPerUSD))
-                                    .font(.system(size: 10.5, design: .monospaced))
-                                    .foregroundStyle(TelemetryTheme.textMuted)
                             }
                             .monospacedDigit()
 

@@ -9,12 +9,13 @@ final class TelemetryStore {
     var selectedGroup: AgentGroup = .all
     var selectedProviderForBanner: AgentProvider = .antigravityGemini
     var selectedTimeRange: TimeRangeFilter = .twentyFourHours
-    var currencyMode: CurrencyDisplayMode = .usdOnly {
-        didSet { persistSettings() }
-    }
-    var hkdPerUSD: Double = 7.83 {
-        didSet { persistSettings() }
-    }
+    private(set) var displayCurrency: CurrencyCode = .usd
+    private(set) var currencyQuotes: [CurrencyCode: CurrencyQuote] = [:]
+    private(set) var currencyLoading = false
+    private(set) var currencyRefreshFailed = false
+    @ObservationIgnored private var currencyTask: Task<Void, Never>?
+    @ObservationIgnored private var currencyRequest = UUID()
+
     var autoRefreshEnabled: Bool = true {
         didSet {
             persistSettings()
@@ -103,7 +104,7 @@ final class TelemetryStore {
 
     private enum Keys {
         static let currencyMode = "telemetry.currencyMode"
-        static let hkdPerUSD = "telemetry.hkdPerUSD"
+        static let currencyQuotes = "telemetry.currencyQuotes"
         static let autoRefresh = "telemetry.autoRefresh"
         static let floatingPill = "telemetry.floatingPill"
         static let quotaConfigs = "telemetry.quotaConfigs"
@@ -128,6 +129,7 @@ final class TelemetryStore {
         if startRefreshing {
             refreshNow()
             restartAutoRefreshTimer()
+            refreshDisplayCurrency()
         }
     }
 
@@ -355,20 +357,58 @@ final class TelemetryStore {
         )
     }
 
-    func currencyFor(provider: AgentProvider?) -> CurrencyCode {
-        switch currencyMode {
-        case .splitNative:
-            return provider?.nativeCurrency ?? .hkd
-        case .hkdOnly:
-            return .hkd
-        case .usdOnly:
-            return .usd
-        }
+    private var activeCurrencyQuote: CurrencyQuote? {
+        currencyQuotes[displayCurrency].flatMap { $0.isUsable(for: displayCurrency) ? $0 : nil }
     }
 
-    func formatCost(_ usd: Double, for provider: AgentProvider?) -> String {
-        let code = currencyFor(provider: provider)
-        return TelemetryFormat.currency(usd, code: code, hkdPerUSD: hkdPerUSD)
+    var currencyStatus: String {
+        if displayCurrency == .usd { return "App estimates in USD" }
+        if currencyLoading { return "Checking rate… showing cached rate or USD" }
+        if let quote = activeCurrencyQuote {
+            return "1 USD = \(quote.rate.formatted(.number.precision(.fractionLength(0...5)))) \(displayCurrency.rawValue) · \(quote.date)" +
+                (currencyRefreshFailed ? " · Cached" : "")
+        }
+        return "\(displayCurrency.rawValue) rate unavailable · showing USD"
+    }
+
+    var effectiveCurrency: CurrencyCode {
+        activeCurrencyQuote?.quote ?? .usd
+    }
+
+    func formatCost(_ usd: Double, for _: AgentProvider? = nil) -> String {
+        let quote = activeCurrencyQuote
+        return TelemetryFormat.currency(usd, code: quote?.quote ?? .usd, unitsPerUSD: quote?.rate ?? 1)
+    }
+
+    func selectCurrency(_ code: CurrencyCode) {
+        displayCurrency = code
+        defaults.set(code.rawValue, forKey: Keys.currencyMode)
+        refreshDisplayCurrency()
+    }
+
+    func refreshDisplayCurrency() {
+        currencyTask?.cancel()
+        currencyRequest = UUID()
+        let request = currencyRequest
+        let code = displayCurrency
+        currencyRefreshFailed = false
+        currencyLoading = code != .usd
+        guard code != .usd else { return }
+        currencyTask = Task { [weak self] in
+            do {
+                let quote = try await CurrencyQuotes.fetch(code)
+                guard let self, self.currencyRequest == request else { return }
+                self.currencyQuotes[code] = quote
+                if let data = try? JSONEncoder().encode(self.currencyQuotes) {
+                    self.defaults.set(data, forKey: Keys.currencyQuotes)
+                }
+                self.currencyLoading = false
+            } catch {
+                guard let self, self.currencyRequest == request else { return }
+                self.currencyRefreshFailed = true
+                self.currencyLoading = false
+            }
+        }
     }
 
     // MARK: - Aggregated Metrics (Filtered)
@@ -412,21 +452,6 @@ final class TelemetryStore {
             savings += b.cacheSavingsUSD
         }
         return CostBreakdown(freshInputUSD: fresh, cachedReadUSD: cached, outputUSD: output, cacheSavingsUSD: savings)
-    }
-
-    /// Cost broken out for the active filter: Codex USD vs Non-Codex HKD when in split mode
-    var filteredSplitCostSummary: (codexUSD: Double, nonCodexUSD: Double) {
-        var codex = 0.0
-        var other = 0.0
-        for ev in filteredEvents {
-            let cost = costBreakdown(for: ev).totalUSD
-            if ev.provider == .codex {
-                codex += cost
-            } else {
-                other += cost
-            }
-        }
-        return (codex, other)
     }
 
     var platformSummaries: [PlatformCostSummary] {
@@ -643,19 +668,10 @@ final class TelemetryStore {
         return events.filter { $0.timestamp >= cutoff }.reduce(0) { $0 + $1.totalTokens }
     }
 
-    var summary24hSplitCost: (codexUSD: Double, nonCodexHKD: Double) {
+    var summary24hCostUSD: Double {
         let cutoff = Date().addingTimeInterval(-24 * 3600)
-        var codex = 0.0
-        var otherUSD = 0.0
-        for ev in events where ev.timestamp >= cutoff {
-            let cost = costBreakdown(for: ev).totalUSD
-            if ev.provider == .codex {
-                codex += cost
-            } else {
-                otherUSD += cost
-            }
-        }
-        return (codex, otherUSD * hkdPerUSD)
+        return events.lazy.filter { $0.timestamp >= cutoff }
+            .reduce(0) { $0 + costBreakdown(for: $1).totalUSD }
     }
 
     // MARK: - Persistence
@@ -672,8 +688,6 @@ final class TelemetryStore {
     }
 
     private func persistSettings() {
-        defaults.set(currencyMode.rawValue, forKey: Keys.currencyMode)
-        defaults.set(hkdPerUSD, forKey: Keys.hkdPerUSD)
         defaults.set(autoRefreshEnabled, forKey: Keys.autoRefresh)
 
         if let data = try? JSONEncoder().encode(quotaConfigs) {
@@ -691,12 +705,11 @@ final class TelemetryStore {
     }
 
     private func loadSettings() {
-        if let raw = defaults.string(forKey: Keys.currencyMode),
-           let mode = CurrencyDisplayMode(rawValue: raw) {
-            currencyMode = mode
+        displayCurrency = CurrencyCode.saved(defaults.string(forKey: Keys.currencyMode))
+        if let data = defaults.data(forKey: Keys.currencyQuotes),
+           let quotes = try? JSONDecoder().decode([CurrencyCode: CurrencyQuote].self, from: data) {
+            currencyQuotes = quotes
         }
-        let fx = defaults.double(forKey: Keys.hkdPerUSD)
-        if fx > 0 { hkdPerUSD = fx }
 
         if defaults.object(forKey: Keys.autoRefresh) != nil {
             autoRefreshEnabled = defaults.bool(forKey: Keys.autoRefresh)

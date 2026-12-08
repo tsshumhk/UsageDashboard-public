@@ -457,21 +457,8 @@ struct MenuBarPopoverView: View {
 
     private var footerBar: some View {
         HStack {
-            let split = store.summary24hSplitCost
             let tokensText = TelemetryFormat.tokens(store.summary24hTokens)
-
-            Group {
-                switch store.currencyMode {
-                case .splitNative:
-                    Text("24H \(tokensText) · Codex \(TelemetryFormat.currency(split.codexUSD, code: .usd, hkdPerUSD: store.hkdPerUSD)) · Other \(TelemetryFormat.currency(split.nonCodexHKD / store.hkdPerUSD, code: .hkd, hkdPerUSD: store.hkdPerUSD))")
-                case .hkdOnly:
-                    let totalUSD = split.codexUSD + (split.nonCodexHKD / store.hkdPerUSD)
-                    Text("24H \(tokensText) · ≈ \(TelemetryFormat.currency(totalUSD, code: .hkd, hkdPerUSD: store.hkdPerUSD))")
-                case .usdOnly:
-                    let totalUSD = split.codexUSD + (split.nonCodexHKD / store.hkdPerUSD)
-                    Text("24H \(tokensText) · ≈ \(TelemetryFormat.currency(totalUSD, code: .usd, hkdPerUSD: store.hkdPerUSD))")
-                }
-            }
+            Text("24H \(tokensText) · ≈ \(store.formatCost(store.summary24hCostUSD))")
             .font(.system(size: 10.5, weight: .medium, design: .monospaced))
             .monospacedDigit()
             .foregroundStyle(TelemetryTheme.textSecondary)

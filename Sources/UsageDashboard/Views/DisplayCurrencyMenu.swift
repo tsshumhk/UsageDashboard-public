@@ -4,55 +4,44 @@ struct DisplayCurrencyMenu: View {
     @Bindable var store: TelemetryStore
     var compact = false
 
+    private var active: String {
+        let chosen = store.displayCurrency.rawValue
+        return store.effectiveCurrency == store.displayCurrency ? chosen : "\(chosen) → USD"
+    }
+
     var body: some View {
         Menu {
-            ForEach(CurrencyDisplayMode.allCases) { mode in
+            if let suggested = CurrencyCode.suggested(), suggested != .usd {
+                Button("System suggestion: \(suggested.menuTitle)") { store.selectCurrency(suggested) }
+                Divider()
+            }
+            ForEach(CurrencyCode.allCases) { code in
                 Button {
-                    store.currencyMode = mode
+                    store.selectCurrency(code)
                 } label: {
-                    if store.currencyMode == mode {
-                        Label(title(for: mode), systemImage: "checkmark")
+                    if store.displayCurrency == code {
+                        Label(code.menuTitle, systemImage: "checkmark")
                     } else {
-                        Text(title(for: mode))
+                        Text(code.menuTitle)
                     }
                 }
             }
+            if store.displayCurrency != .usd {
+                Divider()
+                Text(store.currencyStatus)
+                Button("Refresh exchange rate") { store.refreshDisplayCurrency() }
+                    .disabled(store.currencyLoading)
+            }
         } label: {
-            HStack(spacing: 4) {
-                Text(compact ? active : "Currency: \(active)")
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8))
-            }
-            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-            .foregroundStyle(TelemetryTheme.textPrimary)
-            .padding(.horizontal, compact ? 6 : 9)
-            .padding(.vertical, compact ? 3 : 5)
-            .background(TelemetryTheme.bgSurface.opacity(0.8),
-                        in: RoundedRectangle(cornerRadius: 6))
-            .overlay {
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(TelemetryTheme.borderSubtle, lineWidth: 1)
-            }
+            Text(compact ? active : "Currency: \(active)")
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .foregroundStyle(TelemetryTheme.textPrimary)
+                .padding(.horizontal, compact ? 5 : 8)
+                .padding(.vertical, compact ? 3 : 5)
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .accessibilityLabel("Display currency: \(title(for: store.currencyMode))")
-        .help("Choose the default currency for displayed costs. Your choice is saved.")
-    }
-
-    private var active: String {
-        switch store.currencyMode {
-        case .usdOnly: "USD"
-        case .hkdOnly: "HKD"
-        case .splitNative: "Split"
-        }
-    }
-
-    private func title(for mode: CurrencyDisplayMode) -> String {
-        switch mode {
-        case .usdOnly: "US Dollar (USD)"
-        case .hkdOnly: "Hong Kong Dollar (HKD)"
-        case .splitNative: "Split (Codex in USD, others in HKD)"
-        }
+        .accessibilityLabel("Display currency: \(active). \(store.currencyStatus)")
+        .help(store.currencyStatus)
     }
 }

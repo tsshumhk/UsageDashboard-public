@@ -138,16 +138,14 @@ struct RatesEditorSheet: View {
             }
 
             HStack {
-                Text("Exchange rate: 1 USD =")
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(TelemetryTheme.textSecondary)
-                TextField("7.83", value: $store.hkdPerUSD, format: .number.precision(.fractionLength(2)))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 72)
-                Text("HKD")
-                    .font(.system(size: 11))
+                DisplayCurrencyMenu(store: store)
+                Text(store.currencyStatus)
+                    .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(TelemetryTheme.textMuted)
             }
+            Text("Model price inputs below are always in USD.")
+                .font(.system(size: 10))
+                .foregroundStyle(TelemetryTheme.textMuted)
 
             ScrollView {
                 VStack(spacing: 8) {
@@ -176,7 +174,6 @@ struct RatesEditorSheet: View {
             HStack {
                 Button("Reset rates to defaults") {
                     store.priceRates = ModelPriceRate.defaults
-                    store.hkdPerUSD = 7.83
                 }
                 .foregroundStyle(TelemetryTheme.textSecondary)
                 Spacer()

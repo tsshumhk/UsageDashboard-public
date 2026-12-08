@@ -64,14 +64,6 @@ enum AgentProvider: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
 
-    /// Per-user requirement: Codex displays in USD, all others display in HKD by default.
-    var nativeCurrency: CurrencyCode {
-        switch self {
-        case .codex: return .usd
-        case .antigravityGemini, .antigravityClaude, .geminiCLI: return .hkd
-        }
-    }
-
     var accentHex: UInt {
         switch self {
         case .antigravityGemini: return 0x22F3A8
@@ -114,41 +106,23 @@ enum AgentGroup: String, CaseIterable, Codable, Identifiable, Sendable {
 // MARK: - Currency
 
 enum CurrencyCode: String, CaseIterable, Codable, Identifiable, Sendable {
-    case hkd = "HKD"
-    case usd = "USD"
+    case usd = "USD", hkd = "HKD", eur = "EUR", gbp = "GBP", jpy = "JPY"
+    case cny = "CNY", twd = "TWD", cad = "CAD", aud = "AUD"
 
     var id: String { rawValue }
 
-    var symbol: String {
-        switch self {
-        case .hkd: return "HK$"
-        case .usd: return "$"
-        }
-    }
-}
-
-enum CurrencyDisplayMode: String, CaseIterable, Codable, Identifiable, Sendable {
-    /// USD for Codex, HKD for Antigravity & Gemini CLI
-    case splitNative = "split"
-    case hkdOnly = "hkd"
-    case usdOnly = "usd"
-
-    var id: String { rawValue }
-
-    var shortLabel: String {
-        switch self {
-        case .splitNative: return "CX:USD / Other:HKD"
-        case .hkdOnly: return "HKD HK$"
-        case .usdOnly: return "USD $"
-        }
+    var menuTitle: String {
+        let name = Locale(identifier: "en").localizedString(forCurrencyCode: rawValue) ?? rawValue
+        return "\(name) (\(rawValue))"
     }
 
-    func currency(for provider: AgentProvider) -> CurrencyCode {
-        switch self {
-        case .splitNative: return provider.nativeCurrency
-        case .hkdOnly: return .hkd
-        case .usdOnly: return .usd
-        }
+    static func suggested(in locale: Locale = .current) -> CurrencyCode? {
+        locale.currency.flatMap { CurrencyCode(rawValue: $0.identifier) }
+    }
+
+    static func saved(_ value: String?) -> CurrencyCode {
+        // Prior versions persisted "usd", "hkd", or "split". Public "split" becomes USD.
+        value.flatMap { CurrencyCode(rawValue: $0.uppercased()) } ?? .usd
     }
 }
 
@@ -390,9 +364,8 @@ enum TelemetryFormat {
         return String(format: "%.1f%%", pct)
     }
 
-    static func currency(_ usdAmount: Double, code: CurrencyCode, hkdPerUSD: Double) -> String {
-        let value = code == .hkd ? (usdAmount * hkdPerUSD) : usdAmount
-        return String(format: "%@%.2f", code.symbol, value)
+    static func currency(_ usdAmount: Double, code: CurrencyCode, unitsPerUSD: Double = 1) -> String {
+        (usdAmount * unitsPerUSD).formatted(.currency(code: code.rawValue).presentation(.isoCode))
     }
 
     static func countdown(until target: Date?, now: Date = Date()) -> String {
