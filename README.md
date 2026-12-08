@@ -55,3 +55,7 @@ Run the synthetic quota parser checks on macOS:
 swiftc -swift-version 6 -parse-as-library Sources/UsageDashboard/Models/TelemetryModels.swift Sources/UsageDashboard/Services/LogParsers.swift Scripts/verify_provider_quotas.swift -o /tmp/verify-provider-quotas
 /tmp/verify-provider-quotas
 ```
+
+### Display currency
+
+Choose USD, HKD, or Split from the Dashboard header or the menu-bar popover. The app saves your choice across launches. Fresh public installations default to USD; existing saved selections are preserved.

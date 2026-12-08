@@ -96,6 +96,8 @@ struct MenuBarPopoverView: View {
 
             Spacer()
 
+            DisplayCurrencyMenu(store: store, compact: true)
+
             HStack(spacing: 5) {
                 Circle().fill(Color(.sRGB, red: 0.90, green: 0.50, blue: 0.92)).frame(width: 5, height: 5)
                 Text("5H")

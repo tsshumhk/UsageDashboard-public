@@ -113,6 +113,7 @@ struct TelemetryHubView: View {
                     TelemetryBadge(text: "DEMO PREVIEW", color: TelemetryTheme.neonMagenta)
                 }
 
+                DisplayCurrencyMenu(store: store)
                 topActionButton("RATES") { showRates = true }
                 topActionButton("DIAG") { showDiag = true }
                 topActionButton("CALIBRATE") { showCalibrate = true }
@@ -275,37 +276,7 @@ struct TelemetryHubView: View {
                 }
             }
 
-            Menu {
-                ForEach(CurrencyDisplayMode.allCases) { mode in
-                    Button {
-                        store.currencyMode = mode
-                    } label: {
-                        if store.currencyMode == mode {
-                            Label(mode.shortLabel, systemImage: "checkmark")
-                        } else {
-                            Text(mode.shortLabel)
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Text(store.currencyMode.shortLabel)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9))
-                }
-                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                .foregroundStyle(TelemetryTheme.textPrimary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(TelemetryTheme.bgElevated)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(TelemetryTheme.borderStrong, lineWidth: 1)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+
         }
     }
 

@@ -144,7 +144,7 @@ struct RatesEditorSheet: View {
                 TextField("7.83", value: $store.hkdPerUSD, format: .number.precision(.fractionLength(2)))
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 72)
-                Text("HKD (Codex defaults to USD; other providers to HKD)")
+                Text("HKD")
                     .font(.system(size: 11))
                     .foregroundStyle(TelemetryTheme.textMuted)
             }

@@ -9,7 +9,7 @@ final class TelemetryStore {
     var selectedGroup: AgentGroup = .all
     var selectedProviderForBanner: AgentProvider = .antigravityGemini
     var selectedTimeRange: TimeRangeFilter = .twentyFourHours
-    var currencyMode: CurrencyDisplayMode = .splitNative {
+    var currencyMode: CurrencyDisplayMode = .usdOnly {
         didSet { persistSettings() }
     }
     var hkdPerUSD: Double = 7.83 {
