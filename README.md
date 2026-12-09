@@ -4,7 +4,7 @@ A native macOS menu-bar dashboard for viewing recent AI usage and estimated quot
 
 ## Screenshots
 
-The public edition shows Antigravity Gemini, Antigravity Claude/GPT, OpenAI Codex and Gemini CLI.
+The public edition shows Antigravity Gemini, Antigravity Claude/GPT, OpenAI Codex and Gemini CLI. ChatGPT Dots usage is not supported in this edition because there is no independent quota source available to the app.
 
 ![Full dashboard: provider quotas, usage totals, cost by platform, model distribution, and activity](docs/screenshots/dashboard.webp)
 
