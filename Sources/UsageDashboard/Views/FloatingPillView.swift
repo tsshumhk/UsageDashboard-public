@@ -14,7 +14,7 @@ struct FloatingPillView: View {
 
             ForEach(AgentProvider.allCases) { provider in
                 let snap = store.quotaSnapshot(for: provider)
-                let primaryPct = provider == .codex ? snap.remaining7dPercent : snap.remaining5hPercent
+                let primaryPct = snap.remaining5hPercent
                 Button {
                     store.selectProviderCard(provider)
                     onOpenHub()
@@ -23,7 +23,7 @@ struct FloatingPillView: View {
                         Circle()
                             .fill(provider.accentColor)
                             .frame(width: 6, height: 6)
-                        Text(provider == .codex ? "X·7D" : provider.pillAbbrev)
+                        Text(provider == .codex ? "X·5H" : provider.pillAbbrev)
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             .foregroundStyle(TelemetryTheme.textSecondary)
                         Text(TelemetryFormat.compactPercent(primaryPct))
@@ -33,7 +33,7 @@ struct FloatingPillView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .help("\(provider.displayName): 5h \(TelemetryFormat.compactPercent(snap.remaining5hPercent)) · 7d \(TelemetryFormat.compactPercent(snap.remaining7dPercent)) (\(TelemetryFormat.tokens(snap.used7dTokens)) / \(TelemetryFormat.tokens(snap.limit7dTokens)))")
+                .help("\(provider.displayName) · \(snap.statusLabel): 5h \(TelemetryFormat.compactPercent(snap.remaining5hPercent)) · 7d \(TelemetryFormat.compactPercent(snap.remaining7dPercent)) (\(TelemetryFormat.tokens(snap.used7dTokens)) / \(TelemetryFormat.tokens(snap.limit7dTokens)))")
             }
 
             Divider()

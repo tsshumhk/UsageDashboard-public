@@ -55,6 +55,8 @@ final class MenuBarController: NSObject {
         guard let store, let button = statusItem?.button else { return }
         let rendered = MenuBarStatusRenderer.render(from: store)
         button.image = rendered.image
+        let codex = store.quotaSnapshot(for: .codex)
+        button.toolTip = "Codex · \(codex.statusLabel)"
         statusItem?.length = rendered.size.width + 6
     }
 

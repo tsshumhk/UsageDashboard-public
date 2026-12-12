@@ -143,8 +143,8 @@ struct MenuBarPopoverView: View {
     }
 
     private func quotaSourceLine(_ label: String, reading: ProviderQuotaWindow?, provider: AgentProvider, now: Date) -> some View {
-        let source = provider == .codex ? "Codex snapshot" : "Google quota"
-        let maxAge: TimeInterval = provider == .codex ? 3600 : 900
+        let source = provider == .codex ? "Codex live" : "Google quota"
+        let maxAge: TimeInterval = provider == .codex ? CodexQuotaCheck.maxAge : 900
         let detail: String
         if let reading {
             let checked = reading.observedAt.formatted(date: .abbreviated, time: .shortened)
@@ -181,11 +181,10 @@ struct MenuBarPopoverView: View {
         }
     }
 
-    private func quotaCard(for provider: AgentProvider) -> some View {
+    func quotaCard(for provider: AgentProvider) -> some View {
         let snap = store.quotaSnapshot(for: provider)
         let events24h = store.events(for: provider, in: .twentyFourHours)
         let cost24hUSD = events24h.reduce(0.0) { $0 + store.costBreakdown(for: $1).totalUSD }
-        let isWeeklyPrimary = (provider == .codex)
 
         return Button {
             store.selectProviderCard(provider)
@@ -210,71 +209,41 @@ struct MenuBarPopoverView: View {
                     Spacer()
 
                     HStack(spacing: 4) {
-                        if isWeeklyPrimary {
-                            Text("7D")
-                                .foregroundStyle(TelemetryTheme.textSecondary)
-                            Text(TelemetryFormat.compactPercent(snap.remaining7dPercent))
-                                .foregroundStyle(provider.accentColor)
-                            Text("· 5h")
-                                .foregroundStyle(TelemetryTheme.textMuted)
-                            Text(TelemetryFormat.compactPercent(snap.remaining5hPercent))
-                                .foregroundStyle(TelemetryTheme.textSecondary)
-                        } else {
-                            Text("5h")
-                                .foregroundStyle(TelemetryTheme.textSecondary)
-                            Text(TelemetryFormat.compactPercent(snap.remaining5hPercent))
-                                .foregroundStyle(provider.accentColor)
-                            Text("/ 7D")
-                                .foregroundStyle(TelemetryTheme.textSecondary)
-                            Text(TelemetryFormat.compactPercent(snap.remaining7dPercent))
-                                .foregroundStyle(TelemetryTheme.textPrimary)
-                        }
+                        Text("5H")
+                            .foregroundStyle(TelemetryTheme.textSecondary)
+                        Text(TelemetryFormat.compactPercent(snap.remaining5hPercent))
+                            .foregroundStyle(provider.accentColor)
+                        Text("/ 7D")
+                            .foregroundStyle(TelemetryTheme.textSecondary)
+                        Text(TelemetryFormat.compactPercent(snap.remaining7dPercent))
+                            .foregroundStyle(TelemetryTheme.textPrimary)
                     }
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .monospacedDigit()
                 }
 
-                if isWeeklyPrimary {
-                    // Codex: 7-day limit primary + 5h secondary
-                    quotaBarRow(
-                        label: "7D",
-                        percent: snap.remaining7dPercent,
-                        detail: "\(TelemetryFormat.tokens(snap.used7dTokens))/\(TelemetryFormat.tokens(snap.limit7dTokens))",
-                        color: provider.accentColor,
-                        height: 6
-                    )
-                    quotaBarRow(
-                        label: "5H",
-                        percent: snap.remaining5hPercent,
-                        detail: "\(TelemetryFormat.tokens(snap.used5hTokens))/\(TelemetryFormat.tokens(snap.limit5hTokens))",
-                        color: provider.accentColor.opacity(0.5),
-                        height: 3
-                    )
-                } else {
-                    quotaBarRow(
-                        label: "5H",
-                        percent: snap.remaining5hPercent,
-                        detail: "\(TelemetryFormat.tokens(snap.used5hTokens))/\(TelemetryFormat.tokens(snap.limit5hTokens))",
-                        color: provider.accentColor,
-                        height: 5
-                    )
-                    quotaBarRow(
-                        label: "7D",
-                        percent: snap.remaining7dPercent,
-                        detail: "\(TelemetryFormat.tokens(snap.used7dTokens))/\(TelemetryFormat.tokens(snap.limit7dTokens))",
-                        color: provider.accentColor.opacity(0.55),
-                        height: 4
-                    )
-                }
+                quotaBarRow(
+                    label: "5H",
+                    percent: snap.remaining5hPercent,
+                    detail: "\(snap.official5h != nil ? "Local tokens: " : "Est. ")\(TelemetryFormat.tokens(snap.used5hTokens))/\(TelemetryFormat.tokens(snap.limit5hTokens))",
+                    color: provider.accentColor,
+                    height: 5
+                )
+                quotaBarRow(
+                    label: "7D",
+                    percent: snap.remaining7dPercent,
+                    detail: "\(snap.official7d != nil ? "Local tokens: " : "Est. ")\(TelemetryFormat.tokens(snap.used7dTokens))/\(TelemetryFormat.tokens(snap.limit7dTokens))",
+                    color: provider.accentColor.opacity(0.55),
+                    height: 4
+                )
 
                 quotaSources(for: provider)
 
                 HStack {
-                    let resetDate = isWeeklyPrimary ? snap.release7dDate : snap.release5hDate
-                    let activeCalls = isWeeklyPrimary ? snap.calls7d : snap.calls5h
-                    let resetText = activeCalls == 0
-                        ? "EST. FULL"
-                        : "\(isWeeklyPrimary ? "EST. 7D RESET" : "EST. RESET") \(TelemetryFormat.countdown(until: resetDate))"
+                    let resetDate = snap.release5hDate
+                    let resetText = snap.official5h != nil
+                        ? "5H RESET \(TelemetryFormat.countdown(until: resetDate))"
+                        : snap.calls5h == 0 ? "EST. FULL" : "EST. 5H RESET \(TelemetryFormat.countdown(until: resetDate))"
                     Text(resetText)
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(TelemetryTheme.textMuted)
@@ -288,7 +257,7 @@ struct MenuBarPopoverView: View {
                     Text("·")
                         .foregroundStyle(TelemetryTheme.textMuted)
 
-                    Text(isWeeklyPrimary ? "7D CALLS \(snap.calls7d)" : "5H CALLS \(snap.calls5h)")
+                    Text("5H CALLS \(snap.calls5h)")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(TelemetryTheme.textMuted)

@@ -1,6 +1,6 @@
 # UsageDashboard
 
-A native macOS menu-bar dashboard for viewing recent AI usage and estimated quotas from Antigravity, Codex, and Gemini CLI. It includes a two-row menu-bar meter, a Mini Mode widget, and a detailed usage window. Quota and cost figures are estimates, not provider billing records.
+A native macOS menu-bar dashboard for viewing recent AI usage and estimated quotas from Antigravity, Codex, and Gemini CLI. It includes a two-row menu-bar meter, a Mini Mode widget, and a detailed usage window. Balances labeled Codex Live come from the signed-in Codex CLI. Local token estimates and costs are not provider billing records.
 
 ## Screenshots
 
@@ -61,7 +61,7 @@ swiftc -swift-version 6 -parse-as-library \
 
 - The menu-bar and Mini Mode retain their existing local estimates and layout. The popover labels those estimates and shows when the logs were last checked.
 - In the popover, **Check Antigravity Quota** runs Google's official [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/) on demand (CLI 1.5.22 or later, already signed in with the relevant Google account). The app does not install the CLI or sign in. It does not query Google automatically. Gemini and Claude/GPT 5-hour and weekly windows are shown only when returned by the CLI. A reading is stale after 15 minutes or when its reported reset passes.
-- The Codex rows show the latest reported 5-hour and 7-day `rate_limits` from the already configured local Codex logs. These are snapshots, not an account query. A snapshot expires after one hour or at reset, whichever comes first. An expired or missing snapshot is never treated as 100%. Gemini CLI remains estimate-only.
+- With a supported signed-in Codex CLI and the default Codex log directory, the dashboard reads the official 5-hour and 7-day account windows through the local `codex app-server` on launch and approximately every two minutes while Auto Refresh is on. No prompt is submitted. A live value expires after three minutes or at its next reset, whichever comes first. If Codex is unavailable, unsigned in, or a custom log directory is selected, the dashboard shows local estimates instead. Token counts always describe local logs, not the account quota. Gemini CLI remains estimate-only.
 - Official readings are held in app memory. Sample Preview does not query Google or display real quota data. No plugin or Node.js dependency is required.
 
 Run the synthetic quota parser checks on macOS:

@@ -60,14 +60,39 @@ final class TelemetryStore {
     private(set) var isCheckingAntigravityQuota = false
     private(set) var antigravityQuotaNotice: String?
     private var officialAntigravity = AntigravityOfficialQuotas()
-    private var reportedCodex = ProviderQuotaReadings()
+    private var liveCodex = ProviderQuotaReadings()
+    @ObservationIgnored private var codexQuotaRequestInFlight = false
+    @ObservationIgnored private var nextCodexQuotaCheck = Date.distantPast
+
+    private var isDefaultCodexPath: Bool {
+        URL(fileURLWithPath: codexPath).standardizedFileURL.path ==
+            CodexLogParser.defaultDirectory().standardizedFileURL.path
+    }
+
+    private func checkCodexQuota(now: Date = Date()) {
+        guard !isSamplePreviewActive, isDefaultCodexPath, !codexQuotaRequestInFlight,
+              now >= nextCodexQuotaCheck else { return }
+        codexQuotaRequestInFlight = true
+        nextCodexQuotaCheck = now.addingTimeInterval(codexQuotaPollInterval)
+        let fetch = codexQuotaFetch
+        Task.detached(priority: .utility) { [weak self] in
+            let readings = fetch()
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.codexQuotaRequestInFlight = false
+                guard !self.isSamplePreviewActive, self.isDefaultCodexPath else { return }
+                if let readings { self.liveCodex = readings }
+                self.onTelemetryUpdated?()
+            }
+        }
+    }
 
     func providerQuotaReadings(for provider: AgentProvider) -> ProviderQuotaReadings {
         guard !isSamplePreviewActive else { return ProviderQuotaReadings() }
         switch provider {
             case .antigravityGemini: return officialAntigravity.gemini
             case .antigravityClaude: return officialAntigravity.thirdParty
-            case .codex: return reportedCodex
+            case .codex: return isDefaultCodexPath ? liveCodex : ProviderQuotaReadings()
             case .geminiCLI: return ProviderQuotaReadings()
         }
     }
@@ -101,6 +126,9 @@ final class TelemetryStore {
 
     private var refreshTimer: Timer?
     private let defaults: UserDefaults
+    private let codexQuotaFetch: @Sendable () -> ProviderQuotaReadings?
+    private let codexQuotaPollInterval: TimeInterval
+    private let refreshInterval: TimeInterval
 
     private enum Keys {
         static let currencyMode = "telemetry.currencyMode"
@@ -115,8 +143,17 @@ final class TelemetryStore {
         static let readSessions = "telemetry.readSessions"
     }
 
-    init(defaults: UserDefaults = .standard, startRefreshing: Bool = true) {
+    init(
+        defaults: UserDefaults = .standard,
+        startRefreshing: Bool = true,
+        codexQuotaFetch: @escaping @Sendable () -> ProviderQuotaReadings? = { CodexQuotaCheck.fetch() },
+        codexQuotaPollInterval: TimeInterval = 120,
+        refreshInterval: TimeInterval = 15
+    ) {
         self.defaults = defaults
+        self.codexQuotaFetch = codexQuotaFetch
+        self.codexQuotaPollInterval = codexQuotaPollInterval
+        self.refreshInterval = refreshInterval
         self.isFloatingPillVisible = defaults.object(forKey: Keys.floatingPill) as? Bool ?? true
         self.antigravityPath = defaults.string(forKey: Keys.antigravityPath)
             ?? AntigravityLogParser.defaultDirectory().path
@@ -136,6 +173,7 @@ final class TelemetryStore {
     // MARK: - Refresh & Parsing
 
     func refreshNow() {
+        checkCodexQuota()
         guard !isRefreshing else { return }
         isRefreshing = true
 
@@ -175,7 +213,6 @@ final class TelemetryStore {
             await MainActor.run {
                 self.events = combined
                 self.diagnostics = diags
-                self.reportedCodex = cx.reportedQuota
                 self.lastUpdated = Date()
                 self.isRefreshing = false
                 self.onTelemetryUpdated?()
@@ -310,6 +347,7 @@ final class TelemetryStore {
             }
         }
 
+        let live = provider == .codex ? providerQuotaReadings(for: provider) : ProviderQuotaReadings()
         return QuotaWindowSnapshot(
             provider: provider,
             used5hTokens: used5h,
@@ -319,7 +357,9 @@ final class TelemetryStore {
             used7dTokens: used7d,
             limit7dTokens: config.weeklyTokenLimit,
             calls7d: calls7d,
-            earliest7dEvent: earliest7d
+            earliest7dEvent: earliest7d,
+            official5h: live.fiveHour.flatMap { $0.isCurrent(at: now, maxAge: CodexQuotaCheck.maxAge) ? $0 : nil },
+            official7d: live.sevenDay.flatMap { $0.isCurrent(at: now, maxAge: CodexQuotaCheck.maxAge) ? $0 : nil }
         )
     }
 
@@ -680,7 +720,7 @@ final class TelemetryStore {
         refreshTimer?.invalidate()
         refreshTimer = nil
         guard autoRefreshEnabled else { return }
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 15.0, repeats: true) { [weak self] _ in
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: refreshInterval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.refreshNow()
             }

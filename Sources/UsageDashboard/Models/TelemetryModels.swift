@@ -249,14 +249,18 @@ struct QuotaWindowSnapshot: Sendable {
     let limit7dTokens: Int
     let calls7d: Int
     let earliest7dEvent: Date?
+    let official5h: ProviderQuotaWindow?
+    let official7d: ProviderQuotaWindow?
 
     var remaining5hPercent: Double {
+        if let official5h { return official5h.remaining }
         guard limit5hTokens > 0 else { return 100 }
         let ratio = max(0, 1.0 - (Double(used5hTokens) / Double(limit5hTokens)))
         return min(100, ratio * 100)
     }
 
     var remaining7dPercent: Double {
+        if let official7d { return official7d.remaining }
         guard limit7dTokens > 0 else { return 100 }
         let ratio = max(0, 1.0 - (Double(used7dTokens) / Double(limit7dTokens)))
         return min(100, ratio * 100)
@@ -271,14 +275,19 @@ struct QuotaWindowSnapshot: Sendable {
     }
 
     var release5hDate: Date? {
-        earliest5hEvent?.addingTimeInterval(5 * 3600)
+        official5h?.resetsAt ?? earliest5hEvent?.addingTimeInterval(5 * 3600)
     }
 
     var release7dDate: Date? {
-        earliest7dEvent?.addingTimeInterval(7 * 24 * 3600)
+        official7d?.resetsAt ?? earliest7dEvent?.addingTimeInterval(7 * 24 * 3600)
     }
 
     var statusLabel: String {
+        if provider == .codex {
+            if official5h != nil && official7d != nil { return "CODEX LIVE" }
+            if official5h != nil || official7d != nil { return "MIXED SOURCES" }
+            return "ESTIMATE"
+        }
         if calls7d == 0 { return "IDLE" }
         return "LOCAL LOG"
     }

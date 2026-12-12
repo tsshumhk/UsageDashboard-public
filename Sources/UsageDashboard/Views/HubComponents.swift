@@ -10,15 +10,10 @@ struct AgentDeckCard: View {
     let isSelected: Bool
     var onTap: () -> Void
 
-    private var isWeeklyPrimary: Bool {
-        provider == .codex
-    }
-
     var body: some View {
-        let ringPercent = isWeeklyPrimary ? snapshot.remaining7dPercent : snapshot.remaining5hPercent
-        let ringLabel = snapshot.calls7d > 0
-            ? (isWeeklyPrimary ? "7D WEEKLY LIMIT" : "5H ROLLING")
-            : "NO 7D ACTIVITY"
+        let ringPercent = snapshot.remaining5hPercent
+        let showsBalance = snapshot.official5h != nil || snapshot.calls7d > 0
+        let ringLabel = showsBalance ? "5H ROLLING" : "NO 7D ACTIVITY"
 
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: 10) {
@@ -41,9 +36,6 @@ struct AgentDeckCard: View {
                             color: snapshot.calls7d > 0 ? provider.accentColor : TelemetryTheme.textMuted
                         )
                         Spacer()
-                        if isWeeklyPrimary {
-                            TelemetryBadge(text: "7D", color: provider.accentColor)
-                        }
                     }
 
                     ZStack {
@@ -52,7 +44,7 @@ struct AgentDeckCard: View {
                             .frame(width: 68, height: 68)
 
                         Circle()
-                            .trim(from: 0, to: snapshot.calls7d > 0 ? max(0.02, ringPercent / 100.0) : 0)
+                            .trim(from: 0, to: showsBalance ? max(0.02, ringPercent / 100.0) : 0)
                             .stroke(
                                 provider.accentColor,
                                 style: StrokeStyle(lineWidth: 5, lineCap: .round)
@@ -60,10 +52,10 @@ struct AgentDeckCard: View {
                             .rotationEffect(.degrees(-90))
                             .frame(width: 68, height: 68)
 
-                        Text(snapshot.calls7d > 0 ? TelemetryFormat.compactPercent(ringPercent) : "IDLE")
-                            .font(.system(size: snapshot.calls7d > 0 ? 15 : 12, weight: .bold, design: .monospaced))
+                        Text(showsBalance ? TelemetryFormat.compactPercent(ringPercent) : "IDLE")
+                            .font(.system(size: showsBalance ? 15 : 12, weight: .bold, design: .monospaced))
                             .monospacedDigit()
-                            .foregroundStyle(snapshot.calls7d > 0 ? TelemetryTheme.textPrimary : TelemetryTheme.textMuted)
+                            .foregroundStyle(showsBalance ? TelemetryTheme.textPrimary : TelemetryTheme.textMuted)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 2)
@@ -71,7 +63,7 @@ struct AgentDeckCard: View {
                     Text(ringLabel)
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .tracking(0.8)
-                        .foregroundStyle(isWeeklyPrimary ? provider.accentColor : TelemetryTheme.textMuted)
+                        .foregroundStyle(TelemetryTheme.textMuted)
                 }
                 .padding(10)
                 .background(
@@ -96,7 +88,7 @@ struct AgentDeckCard: View {
                             .foregroundStyle(TelemetryTheme.textMuted)
                         Spacer()
                         Text("\(TelemetryFormat.compactPercent(snapshot.remaining7dPercent)) · \(TelemetryFormat.tokens(snapshot.used7dTokens))/\(TelemetryFormat.tokens(snapshot.limit7dTokens))")
-                            .foregroundStyle(isWeeklyPrimary ? provider.accentColor : TelemetryTheme.textPrimary)
+                            .foregroundStyle(TelemetryTheme.textPrimary)
                     }
                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .monospacedDigit()
@@ -105,7 +97,7 @@ struct AgentDeckCard: View {
                         ZStack(alignment: .leading) {
                             Capsule().fill(TelemetryTheme.bgVoid)
                             Capsule()
-                                .fill(provider.accentColor.opacity(isWeeklyPrimary ? 1.0 : 0.75))
+                                .fill(provider.accentColor.opacity(0.75))
                                 .frame(width: max(3, geo.size.width * (snapshot.remaining7dPercent / 100.0)))
                         }
                     }
@@ -114,15 +106,11 @@ struct AgentDeckCard: View {
 
                 // Footer stats
                 VStack(spacing: 4) {
+                    let resetTarget = snapshot.release5hDate
                     statRow(
-                        isWeeklyPrimary ? "5H WINDOW" : "5H LEFT",
-                        TelemetryFormat.compactPercent(snapshot.remaining5hPercent)
-                    )
-                    let resetTarget = isWeeklyPrimary ? snapshot.release7dDate : snapshot.release5hDate
-                    let activeCalls = isWeeklyPrimary ? snapshot.calls7d : snapshot.calls5h
-                    statRow(
-                        isWeeklyPrimary ? "7D RESET" : "RESET",
-                        activeCalls == 0 ? "FULL" : TelemetryFormat.countdown(until: resetTarget)
+                        snapshot.official5h != nil ? "5H RESET" : "EST. 5H RESET",
+                        snapshot.official5h == nil && snapshot.calls5h == 0
+                            ? "FULL" : TelemetryFormat.countdown(until: resetTarget)
                     )
                     HStack {
                         Text("24H COST")
@@ -188,11 +176,11 @@ struct AgentDeckListRow: View {
                     color: snapshot.calls7d > 0 ? provider.accentColor : TelemetryTheme.textMuted
                 )
 
-                ProgressView(value: provider == .codex ? snapshot.remaining7dPercent : snapshot.remaining5hPercent, total: 100)
+                ProgressView(value: snapshot.remaining5hPercent, total: 100)
                     .tint(provider.accentColor)
                     .frame(maxWidth: 160)
 
-                Text("7D \(TelemetryFormat.compactPercent(snapshot.remaining7dPercent)) (\(TelemetryFormat.tokens(snapshot.used7dTokens))/\(TelemetryFormat.tokens(snapshot.limit7dTokens))) · 5H \(TelemetryFormat.compactPercent(snapshot.remaining5hPercent))")
+                Text("5H \(TelemetryFormat.compactPercent(snapshot.remaining5hPercent)) · 7D \(TelemetryFormat.compactPercent(snapshot.remaining7dPercent)) (\(TelemetryFormat.tokens(snapshot.used7dTokens))/\(TelemetryFormat.tokens(snapshot.limit7dTokens)))")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(TelemetryTheme.textPrimary)
@@ -226,7 +214,7 @@ struct RollingQuotaDetailStrip: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("\(provider.displayName) estimated quota remaining")
+                Text(provider == .codex ? "Codex quota remaining" : "\(provider.displayName) estimated quota remaining")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(TelemetryTheme.textPrimary)
 
@@ -257,55 +245,30 @@ struct RollingQuotaDetailStrip: View {
             }
 
             HStack(spacing: 12) {
-                if provider == .codex {
-                    windowBox(
-                        title: "Rolling 7-day window · Codex primary limit",
-                        subtitle: "Codex 7D Rolling Limit",
-                        remainingPct: snapshot.remaining7dPercent,
-                        used: snapshot.used7dTokens,
-                        limit: snapshot.limit7dTokens,
-                        remaining: snapshot.remaining7dTokens,
-                        calls: snapshot.calls7d,
-                        releaseDate: snapshot.release7dDate,
-                        highlight: true
-                    )
-
-                    windowBox(
-                        title: "Rolling 5-hour window",
-                        subtitle: "Short-term limit estimate",
-                        remainingPct: snapshot.remaining5hPercent,
-                        used: snapshot.used5hTokens,
-                        limit: snapshot.limit5hTokens,
-                        remaining: snapshot.remaining5hTokens,
-                        calls: snapshot.calls5h,
-                        releaseDate: snapshot.release5hDate,
-                        highlight: false
-                    )
-                } else {
-                    windowBox(
-                        title: "Rolling 5-hour window",
-                        subtitle: "Short-term limit estimate",
-                        remainingPct: snapshot.remaining5hPercent,
-                        used: snapshot.used5hTokens,
-                        limit: snapshot.limit5hTokens,
-                        remaining: snapshot.remaining5hTokens,
-                        calls: snapshot.calls5h,
-                        releaseDate: snapshot.release5hDate,
-                        highlight: false
-                    )
-
-                    windowBox(
-                        title: "Rolling 7-day window",
-                        subtitle: "Weekly total estimate",
-                        remainingPct: snapshot.remaining7dPercent,
-                        used: snapshot.used7dTokens,
-                        limit: snapshot.limit7dTokens,
-                        remaining: snapshot.remaining7dTokens,
-                        calls: snapshot.calls7d,
-                        releaseDate: snapshot.release7dDate,
-                        highlight: false
-                    )
-                }
+                windowBox(
+                    title: "Rolling 5-hour window",
+                    subtitle: snapshot.official5h != nil
+                        ? "Live Codex quota · local token totals below" : "Short-term estimate from local logs",
+                    remainingPct: snapshot.remaining5hPercent,
+                    used: snapshot.used5hTokens,
+                    limit: snapshot.limit5hTokens,
+                    remaining: snapshot.remaining5hTokens,
+                    calls: snapshot.calls5h,
+                    releaseDate: snapshot.release5hDate,
+                    highlight: false
+                )
+                windowBox(
+                    title: "Rolling 7-day window",
+                    subtitle: snapshot.official7d != nil
+                        ? "Live Codex quota · local token totals below" : "Weekly estimate from local logs",
+                    remainingPct: snapshot.remaining7dPercent,
+                    used: snapshot.used7dTokens,
+                    limit: snapshot.limit7dTokens,
+                    remaining: snapshot.remaining7dTokens,
+                    calls: snapshot.calls7d,
+                    releaseDate: snapshot.release7dDate,
+                    highlight: false
+                )
             }
         }
         .padding(14)
